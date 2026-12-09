@@ -318,3 +318,32 @@ test('failed native play requests do not claim playback and an old rejection can
   player.selectedSong.value = null;
   player.expanded.value = false;
 });
+
+test('active playback promotes preload to auto and clears buffering status as time advances', () => {
+  const player = useMusicPlayer();
+  const element = new TestAudio();
+  element.paused = false;
+  element.readyState = 1;
+  const song = { id: 'buffering-local' };
+  setLocalAudioCatalog({ tracks: { 'buffering-local': { src: '/.local-audio/buffer.flac' } } });
+  player.attachAudio(element);
+  assert.equal(element.preload, 'none');
+
+  player.loadSong(song);
+  assert.equal(element.preload, 'auto', 'explicit play switches preload to auto');
+  element.dispatchEvent(new Event('play'));
+  assert.equal(player.nativeStatus.value, '正在加载音频…', 'low readyState keeps loading notice until playback buffers');
+
+  element.dispatchEvent(new Event('waiting'));
+  assert.equal(player.nativeStatus.value, '音频缓冲中…');
+
+  element.currentTime = 1.5;
+  element.dispatchEvent(new Event('timeupdate'));
+  assert.equal(player.playing.value, true);
+  assert.equal(player.nativeStatus.value, '', 'advancing unpaused playback clears stale buffering notice');
+
+  player.releaseAudio();
+  setLocalAudioCatalog({ tracks: {} });
+  player.selectedSong.value = null;
+  player.expanded.value = false;
+});

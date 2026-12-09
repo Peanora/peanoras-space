@@ -53,6 +53,10 @@
 .sidebar-moment-source { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 12px; line-height: 1.6; }
 .sidebar-moment-source svg { width: 14px; height: 14px; }
 .sidebar-moment-text { margin-top: 5px; color: var(--muted); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.sidebar-moment-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sidebar-moment-empty .sidebar-moment-text { margin-top: 0; }
+.sidebar-moment-retry { flex-shrink: 0; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; transition: background 180ms ease; }
+.sidebar-moment-retry:hover { background: var(--apricot); }
 .sidebar-stats dl { margin: 16px 0 0; }
 .sidebar-stats dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; }
 .sidebar-stats dt { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 16px; line-height: 1.5; }

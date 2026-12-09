@@ -393,6 +393,12 @@
 .empty-note p {
   margin-top: 20px;
 }
+.little-load-error p {
+  margin-top: 0;
+}
+.little-load-error .plain-button {
+  margin-top: 14px;
+}
 .next-chapter {
   border-top: 1px solid var(--line);
   padding-block: 42px 76px;

@@ -2,8 +2,11 @@
 import { ref, computed } from "vue";
 import ContentText from "./ContentText.vue";
 import { isContentPreview } from "../../content/store";
+import { littleNotesStatus, loadLittleNotes } from "../../content/littleNotes.js";
 const props = defineProps({ data: Object, blockId: String, readonly: Boolean });
 const littleThings = computed(() => props.data.items);
+const notesLoading = computed(() => !isContentPreview.value && littleNotesStatus.value === 'loading');
+const notesError = computed(() => !isContentPreview.value && littleNotesStatus.value === 'error');
 import { useLocalFavorites } from "../../composables/useLocalFavorites";
 
 const currentId = ref();
@@ -66,6 +69,11 @@ function removeSaved(id) {
         </button>
       </div>
     </section>
+    <p v-else-if="notesLoading" class="empty-note" role="status">正在读取纸条…</p>
+    <div v-else-if="notesError" class="empty-note little-load-error">
+      <p role="alert">暂时无法读取线上纸条，请稍后重试。</p>
+      <button type="button" class="plain-button" @click="loadLittleNotes">重试</button>
+    </div>
     <ContentText v-else tag="p" class="empty-note" :value="data.emptyText" :block-id="blockId" :field="readonly ? undefined : 'emptyText'" />
     <p class="action-notice" role="status">
       {{ storageNotice || announcement }}
@@ -88,6 +96,8 @@ function removeSaved(id) {
           </button>
         </li>
       </ul>
+      <p v-else-if="notesLoading && favorites.length" class="empty-note" role="status">正在读取收藏对应的纸条…</p>
+      <p v-else-if="notesError && favorites.length" class="empty-note" role="status">暂时无法读取线上纸条，已保存的 {{ favorites.length }} 条本地收藏将在恢复后显示。</p>
       <ContentText v-else tag="p" class="empty-note" :value="data.emptyFavorites" :block-id="blockId" :field="readonly ? undefined : 'emptyFavorites'" />
     </section>
     <div class="margin-note">

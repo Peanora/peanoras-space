@@ -20,7 +20,7 @@ const playing = ref(false), currentTime = ref(0), duration = ref(0), volume = re
 const repeatModes = ['list', 'one', 'shuffle'];
 const repeatMode = ref('list'), lastAudibleVolume = ref(0.7);
 const muted = computed(() => volume.value === 0);
-let audio = null, detachAudio = null, preloader = null, playbackVersion = 0;
+let audio = null, detachAudio = null, preloader = null, playbackVersion = 0, switching = false;
 
 export function nativeAudioUrl(song) {
   const src = localTracks.value[song?.id]?.src;
@@ -62,14 +62,23 @@ function playNative(reuseElement = false) {
   const version = ++playbackVersion;
   nativeStatus.value = '正在加载音频…';
   if (audio.getAttribute('src') !== source) {
-    const prepared = preloader?.take(source);
-    if (prepared && !reuseElement) {
+    const prepared = preloader?.take(source, { pause: true });
+    if (prepared && !prepared.error && prepared.networkState !== 3 && !reuseElement) {
+      prepared.preload = 'auto';
       audio.replaceWith(prepared);
       attachAudio(prepared);
     } else {
       if (prepared) { prepared.removeAttribute('src'); prepared.load(); }
-      audio.pause(); resetPosition(); audio.setAttribute('src', source); audio.load();
+      switching = true;
+      try {
+        audio.pause(); resetPosition(); audio.preload = 'auto'; audio.setAttribute('src', source); audio.load();
+      } finally {
+        switching = false;
+      }
     }
+  } else {
+    preloader?.pause();
+    audio.preload = 'auto';
   }
   audio.volume = volume.value;
   audio.loop = repeatMode.value === 'one';
@@ -78,6 +87,7 @@ function playNative(reuseElement = false) {
     if (version === playbackVersion) {
       playing.value = false;
       nativeStatus.value = audio.error ? '音频暂时无法播放，可以重试或前往官方页面。' : '播放未开始，请再点一次播放。';
+      preloader?.resume();
     }
   });
 }
@@ -86,7 +96,11 @@ function loadSong(song, automatic = false) {
   const source = nativeAudioUrl(song);
   const changed = activeSong.value?.id !== song.id || nativeAudioUrl(activeSong.value) !== source || officialEmbedUrl(activeSong.value) !== officialEmbedUrl(song);
   selectedSong.value = song;
-  if (changed) { unloadAudio(); activeSong.value = song; }
+  if (changed) {
+    switching = true;
+    try { unloadAudio(); activeSong.value = song; }
+    finally { switching = false; }
+  }
   if (!automatic) expanded.value = true;
   if (source) playNative(automatic);
   return true;
@@ -114,6 +128,7 @@ function stepSong(current, direction) {
 }
 function stop() {
   unloadAudio(); activeSong.value = null; nativeStatus.value = '';
+  preloader?.resume();
 }
 function pause() { audio?.pause(); }
 function seek(value) {
@@ -150,16 +165,57 @@ function attachAudio(element) {
   if (!audio) return;
   if (!audio.getAttribute('src')) audio.preload = 'none';
   audio.volume = volume.value; audio.loop = false;
+  currentTime.value = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
   duration.value = Number.isFinite(audio.duration) ? audio.duration : 0;
+  const clearBuffering = () => {
+    if (nativeStatus.value === '正在加载音频…' || nativeStatus.value === '音频缓冲中…') nativeStatus.value = '';
+  };
   const handlers = {
-    play: () => { if (nativeSource.value) { playing.value = true; nativeStatus.value = ''; } },
-    pause: () => { playing.value = false; },
+    play: () => {
+      if (!nativeSource.value) return;
+      playing.value = true;
+      if (audio.readyState === undefined || audio.readyState >= 3) clearBuffering();
+    },
+    pause: () => {
+      playing.value = false;
+      if (!switching) preloader?.resume();
+    },
     ended: onEnded,
-    timeupdate: () => { currentTime.value = Number.isFinite(audio.currentTime) ? audio.currentTime : 0; },
+    timeupdate: () => {
+      const next = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const advanced = next > currentTime.value;
+      currentTime.value = next;
+      if (nativeSource.value && advanced && !audio.paused) {
+        playing.value = true;
+        clearBuffering();
+      }
+    },
     durationchange: () => { duration.value = Number.isFinite(audio.duration) ? audio.duration : 0; },
-    error: () => { if (nativeSource.value) { playing.value = false; nativeStatus.value = '音频暂时无法播放，可以重试或前往官方页面。'; } },
-    waiting: () => { if (nativeSource.value) nativeStatus.value = '音频缓冲中…'; },
-    playing: () => { if (nativeSource.value) { playing.value = true; nativeStatus.value = ''; } },
+    canplay: () => { if (nativeSource.value && playing.value) clearBuffering(); },
+    canplaythrough: () => {
+      if (!nativeSource.value) return;
+      if (playing.value) clearBuffering();
+      preloader?.resume();
+    },
+    error: () => {
+      if (nativeSource.value) {
+        playing.value = false;
+        nativeStatus.value = '音频暂时无法播放，可以重试或前往官方页面。';
+        preloader?.resume();
+      }
+    },
+    waiting: () => {
+      if (nativeSource.value) {
+        nativeStatus.value = '音频缓冲中…';
+        preloader?.pause();
+      }
+    },
+    playing: () => {
+      if (!nativeSource.value) return;
+      playing.value = true;
+      nativeStatus.value = '';
+      if (audio.readyState >= 4) preloader?.resume();
+    },
   };
   Object.entries(handlers).forEach(([event, handler]) => audio.addEventListener(event, handler));
   detachAudio = () => { Object.entries(handlers).forEach(([event, handler]) => element.removeEventListener(event, handler)); };
@@ -173,6 +229,12 @@ export function useMusicPlayer() {
     expanded, activeSong, selectedSong, albums, songs, embedUrl, revision, loadSong, chooseSong, stepSong, stop,
     nativeSource, playing, currentTime, duration, volume, nativeStatus, muted, repeatMode,
     nativeAudioUrl, setLocalAudioCatalog, attachAudio, releaseAudio, preloadSongs, pause, seek, setVolume, toggleMute, toggleRepeat,
-    retry: () => { if (nativeSource.value) { unloadAudio(); playNative(); } else if (activeSong.value) revision.value += 1; },
+    retry: () => {
+      if (nativeSource.value) {
+        switching = true;
+        try { unloadAudio(); } finally { switching = false; }
+        playNative();
+      } else if (activeSong.value) revision.value += 1;
+    },
   };
 }

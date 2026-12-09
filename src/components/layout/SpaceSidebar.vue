@@ -108,7 +108,10 @@ const icons = {
             <ContentText tag="p" class="sidebar-moment-text" :value="note.text" :plain="Boolean(note.revision)" />
           </article>
         </div>
-        <p v-else class="sidebar-moment-list sidebar-moment-text" role="status">{{ notePreviewMessage }}</p>
+        <div v-else class="sidebar-moment-list sidebar-moment-empty">
+          <p class="sidebar-moment-text" :role="littleNotesStatus === 'error' ? 'alert' : 'status'">{{ notePreviewMessage }}</p>
+          <button v-if="littleNotesStatus === 'error'" type="button" class="sidebar-moment-retry" @click="loadLittleNotes">重试</button>
+        </div>
         <RouterLink to="/little-things" class="space-widget-more"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="icons.note" /></svg>更多纸条 <span aria-hidden="true">›</span></RouterLink>
       </section>
 

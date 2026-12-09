@@ -60,3 +60,36 @@ test('starting the currently preloading track hands it off without holding up th
     queue.dispose();
   }
 });
+
+test('taking a track with pause halts background preloading and requeues interrupted tracks until resume', () => {
+  const { queue, elements } = setup(['/first', '/second', '/third']);
+  try {
+    assert.equal(elements.length, 1);
+    assert.equal(queue.take('/third', { pause: true }), undefined);
+    assert.equal(elements[0].src, undefined, 'interrupted background track is unloaded immediately');
+    assert.equal(elements.length, 1, 'paused queue does not start another track');
+
+    queue.resume();
+    assert.deepEqual(elements.map(element => element.src), [undefined, '/first']);
+    assert.equal(queue.take('/first', { pause: true }), elements[1]);
+    assert.equal(elements.length, 2, 'handing off active track with pause does not start /second yet');
+
+    queue.resume();
+    assert.deepEqual(elements.map(element => element.src), [undefined, '/first', '/second']);
+  } finally {
+    queue.dispose();
+  }
+});
+
+test('a slow preload that already loaded metadata is kept when the timeout expires', async () => {
+  const { queue, elements } = setup(['/slow-with-meta', '/next'], 5);
+  try {
+    elements[0].dispatchEvent(new Event('loadedmetadata'));
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(elements[0].src, '/slow-with-meta');
+    assert.equal(queue.take('/slow-with-meta'), elements[0]);
+    assert.equal(elements[1].src, '/next');
+  } finally {
+    queue.dispose();
+  }
+});
