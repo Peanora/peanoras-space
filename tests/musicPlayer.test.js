@@ -103,12 +103,12 @@ test('approved public songs use native audio without loading a source until play
   player.stop();
   setLocalAudioCatalog({ tracks: {} });
   player.attachAudio(element);
-  assert.equal(nativeAudioUrl(song), '/audio/hanser/netease-1982796624.flac');
+  assert.equal(nativeAudioUrl(song), '/audio/hanser/netease-1982796624.mp3');
   player.chooseSong(song);
   assert.equal(element.getAttribute('src'), null);
   assert.equal(element.playCalls, 0);
   assert.equal(player.loadSong(song), true);
-  assert.equal(element.getAttribute('src'), '/audio/hanser/netease-1982796624.flac');
+  assert.equal(element.getAttribute('src'), '/audio/hanser/netease-1982796624.mp3');
   assert.equal(player.embedUrl.value, null, 'Public playback does not open an official iframe');
   assert.equal(element.loop, false);
   element.dispatchEvent(new Event('playing'));
